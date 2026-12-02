@@ -1,0 +1,14 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-02",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-30",
+	// Where the notes are stored. In code this appears as env.NOTES.
+	// The id is the namespace made with: npx wrangler kv namespace create NOTES
+	"kv_namespaces": [
+		{
+			"binding": "NOTES",
+			"id": "279c0ea7f73a4442a78db8c904a51a02"
+		}
+	]
+}
