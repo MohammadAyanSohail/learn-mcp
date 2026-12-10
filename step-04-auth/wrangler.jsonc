@@ -2,6 +2,9 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "learn-mcp-step-04",
 	"main": "src/index.ts",
+	// The bundle would otherwise hold two copies of Zod ("zod" and "zod/v4"), and the Worker
+	// crashes at startup with "ZodLazy is not a constructor". Point both names at one copy.
+	"alias": { "zod/v4": "zod" },
 	"compatibility_date": "2026-12-04",
 	// Where the notes are stored. In code this appears as env.NOTES.
 	// The id is the namespace made with: npx wrangler kv namespace create learn-mcp-step-04-notes
@@ -10,5 +13,19 @@
 			"binding": "NOTES",
 			"id": "4f460bc5ab7b450bbd0770ed212bc80f"
 		}
-	]
+	],
+	// Sign-in data only (users, sessions, companies, roles). Business data never goes here.
+	// In code this appears as env.AUTH_DB.
+	"d1_databases": [
+		{
+			"binding": "AUTH_DB",
+			"database_name": "learn-mcp-step-04-auth",
+			"database_id": "345a10e0-882c-431c-bf7a-21404b25e7fd",
+			// Where the auth table definitions live. Apply them with: npm run db:migrate
+			"migrations_dir": "migrations"
+		}
+	],
+	// Not secret. "true" lets anyone register an OAuth client (Dynamic Client Registration); keep it
+	// "false" unless a client you need cannot use Client ID Metadata Documents.
+	"vars": { "ENABLE_DCR": "false" }
 }

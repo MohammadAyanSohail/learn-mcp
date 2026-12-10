@@ -1,13 +1,20 @@
 import { exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { signUp, tokenFor } from "./helpers";
+
+// Every call needs a real token now.
+let token: string;
+beforeAll(async () => {
+  token = await tokenFor(await signUp("notes-user@example.com"));
+});
 
 type Reply = { result: { isError?: boolean; structuredContent?: any; content: { text: string }[] } }; // any: each tool returns a different shape
 
 // Call one tool through the Worker's /mcp endpoint, the way an MCP client would.
 async function callTool(name: string, args: Record<string, unknown>): Promise<Reply["result"]> {
-  const response = await exports.default.fetch("http://localhost/mcp", {
+  const response = await exports.default.fetch("http://localhost:8787/mcp", {
     method: "POST",
-    headers: { host: "localhost", "content-type": "application/json", accept: "application/json, text/event-stream" },
+    headers: { host: "localhost:8787", authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
   });
   expect(response.status, response.status === 200 ? "" : await response.clone().text()).toBe(200);
@@ -39,9 +46,9 @@ describe("notes", () => {
   });
 
   it("marks read tools read-only and delete_note destructive", async () => {
-    const response = await exports.default.fetch("http://localhost/mcp", {
+    const response = await exports.default.fetch("http://localhost:8787/mcp", {
       method: "POST",
-      headers: { host: "localhost", "content-type": "application/json", accept: "application/json, text/event-stream" },
+      headers: { host: "localhost:8787", authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
     });
     const text = await response.text();
@@ -57,9 +64,9 @@ describe("notes", () => {
 
   it("explains invalid input so the model can fix it", async () => {
     // title is empty, which our schema rejects.
-    const response = await exports.default.fetch("http://localhost/mcp", {
+    const response = await exports.default.fetch("http://localhost:8787/mcp", {
       method: "POST",
-      headers: { host: "localhost", "content-type": "application/json", accept: "application/json, text/event-stream" },
+      headers: { host: "localhost:8787", authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "create_note", arguments: { title: "", body: "x" } } }),
     });
     const text = await response.text();
@@ -70,9 +77,9 @@ describe("notes", () => {
 
 // Send any MCP request (not only tools/call) and return the JSON-RPC reply.
 async function rpc(method: string, params: Record<string, unknown> = {}): Promise<{ result?: any; error?: { message: string } }> { // any: each method returns a different shape
-  const response = await exports.default.fetch("http://localhost/mcp", {
+  const response = await exports.default.fetch("http://localhost:8787/mcp", {
     method: "POST",
-    headers: { host: "localhost", "content-type": "application/json", accept: "application/json, text/event-stream" },
+    headers: { host: "localhost:8787", authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
   const text = await response.text();
