@@ -1,4 +1,4 @@
-Live MCP URL: https://learn-mcp-step-03.mayansohail.workers.dev/mcp  (confirm this after `npm run deploy` prints the real URL)
+Live MCP URL: https://learn-mcp-step-03.mayansohail.workers.dev/mcp
 
 # Step 03 notes
 
