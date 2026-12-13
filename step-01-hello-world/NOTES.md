@@ -52,3 +52,15 @@ npm run deploy
 - A new `McpServer` is needed for every request. With one shared server, overlapping requests failed with "The factory returned an instance that is still serving another request".
 - Without the `?? "UTC"` default, `get_time` with no timezone fails output validation, even though the type check passes.
 - A browser visit to `/mcp` sends GET and gets 405. MCP messages are sent with POST.
+
+## What was hard
+
+- It was hard to understand why a `/mcp` URL is needed, but I grasped the concept.
+
+## What I will learn next
+
+- In step-02 I will learn about designing tools.
+
+## Practice questions
+
+Practice: 1 B, 2 D, 3 A, 4 C, 5 A, 6 C, 7 B, 8 D, 9 B, 10 C, 11 A, 12 C, 13 B, 14 A, 15 C
