@@ -3,8 +3,7 @@ Defence video: https://www.loom.com/share/c0ebb1710efc4282b6127ef9af5fd14d
 
 ## Practice answers
 
-Practice: 1 _, 2 _, 3 _, 4 _, 5 _, 6 _, 7 _, 8 _, 9 _, 10 _
-(YOU: answer the ten questions in the README without AI and without the code open)
+Practice: 1 D, 2 C, 3 A, 4 A, 5 B, 6 C, 7 D, 8 D, 9 C, 10 B, 11 B, 12 B, 13 C, 14 A, 15 A
 
 ## What I built
 
