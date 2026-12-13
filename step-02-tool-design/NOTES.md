@@ -44,3 +44,11 @@ The KV namespace was created once with `npx wrangler kv namespace create NOTES`.
 - Annotations are hints, and the client's own permission setting decides what actually happens. With "needs approval" Claude deleted a note without asking, even though `delete_note` is marked destructive. Real protection has to be in the server, which is what the confirmation step later in the bootcamp (step 16) is for.
 - Memory in the Worker would fail online, because Cloudflare runs many copies. KV is shared by all of them.
 - Tight schemas (enums, length limits, a UUID check on ids) turn bad calls into clear errors before any code runs.
+
+## What was hard
+
+- I was having trouble understanding why Claude was saving my note to account memory when I told it to make a note, but I later understood that to Claude, 'make a note' sounds similar to 'save this to your memory'.
+
+## What I will learn next
+
+-  In step 03, I will learn about resources and prompts. 
