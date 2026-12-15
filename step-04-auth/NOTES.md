@@ -26,9 +26,8 @@ list_company_members tool. Deployed as learn-mcp-step-04 and tested in Claude an
 
 ## Reflection
 
-(YOU: three lines in your own words)
-What I learned: I learned how to secure MCP servers with Better Auth and learned to add Cloudflare D1.
-What was hard and how I got past it: It was hard to ensure that everything was stable for the most part.
-What I will learn next on my own: In step 05, I will learn about Relational DBs.
+- What I learned: I learned how to secure MCP servers with Better Auth and learned to add Cloudflare D1.
 
+- What was hard and how I got past it: It was hard to ensure that everything was stable for the most part.
 
+- What I will learn next on my own: In step 05, I will learn about Relational DBs.
