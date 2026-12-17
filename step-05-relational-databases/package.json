@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
     "test": "vitest run",
-    "typecheck": "wrangler types && tsc",
+    "typecheck": "cf workers types && tsc",
     "auth:generate": "auth generate --config auth.cli.ts --output migrations/0001_better_auth.sql -y",
-    "db:migrate": "wrangler d1 migrations apply AUTH_DB --local",
-    "db:migrate:remote": "wrangler d1 migrations apply AUTH_DB --remote"
+    "db:migrate": "cf d1 migrations apply 345a10e0-882c-431c-bf7a-21404b25e7fd --dir migrations --local",
+    "db:migrate:remote": "cf d1 migrations apply 345a10e0-882c-431c-bf7a-21404b25e7fd --dir migrations"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.30",
@@ -22,11 +23,13 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.10.1",
+    "@cloudflare/vite-plugin": "2.1.1",
+    "@cloudflare/vitest-plugin": "1.12.1",
     "@types/node": "24.19.4",
     "auth": "1.7.30",
+    "cf": "1.1.0",
     "typescript": "7.0.2",
-    "vitest": "5.1.2",
-    "wrangler": "4.170.0"
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
   }
 }

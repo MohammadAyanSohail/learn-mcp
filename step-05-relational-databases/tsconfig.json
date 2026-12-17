@@ -6,10 +6,13 @@
     "moduleResolution": "bundler",
     "isolatedModules": true,
     "strict": true,
-    // Only check types. Wrangler turns the TypeScript into JavaScript itself.
+    // Only check types. cf builds the code with Cloudflare's Vite plugin.
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["./worker-configuration.d.ts", "node", "@cloudflare/vitest-plugin/types"]
+    // Lets cloudflare.config.ts import ./src/index.ts by its real file name.
+    "allowImportingTsExtensions": true,
+    "types": ["node", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["src", "test", "vitest.config.ts"]
+  // .cloudflare/types holds the Env and runtime types that cf workers types generates.
+  "include": ["src", "test", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts", ".cloudflare/types"]
 }

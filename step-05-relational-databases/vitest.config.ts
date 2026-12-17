@@ -5,7 +5,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      // Read the same cloudflare.config.ts as the real Worker.
+      config: true,
       // Hand the auth table definitions to the tests, so each run starts with a ready D1 database.
       miniflare: {
         bindings: {
@@ -17,6 +18,10 @@ export default defineConfig(async () => ({
       },
     }),
   ],
+  resolve: {
+    // Same as vite.config.ts: one copy of Zod for both "zod" and "zod/v4".
+    alias: { "zod/v4": "zod" },
+  },
   test: {
     setupFiles: ["./test/apply-migrations.ts"],
     // The first request loads the whole Better Auth bundle, which is slow on a cold start.
