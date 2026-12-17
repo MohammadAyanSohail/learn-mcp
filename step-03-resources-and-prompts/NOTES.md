@@ -4,14 +4,29 @@ Live MCP URL: https://learn-mcp-step-03.mayansohail.workers.dev/mcp
 
 Step 02's notes server now offers all three MCP primitives. The four notes tools are unchanged. New in this step:
 
-- **Resource template `note://{id}`.** `resources/list` shows the first 100 notes (title, category, date), and `resources/read` returns one note's text. An invalid or deleted id gives a clear error.
-- **Prompt `summarize_notes`** with one optional argument, `category` (`call`, `meeting`, `follow-up`, `other`). It writes a message that tells the model to use `list_notes` and `get_note` (or the `note://` resources), group by customer and list open follow-ups. I used `category` instead of the README's "tag" because our notes have categories, not tags.
+- **Resource template `note://{id}`.** `resources/list` shows the first 100 notes (title, category, date), and `resources/read` returns one note's text. An invalid or deleted id gives a clear error. A second hidden template, `note://{id}/`, accepts an address with a trailing slash, and the id is lower-cased before it is checked.
+- **Prompt `summarize_notes`** with one optional argument, `category` (`call`, `meeting`, `follow-up`, `other`). The argument is a plain string, not a strict list (see the next section). It writes a message that tells the model to use `list_notes` and `get_note` (or the `note://` resources), group by customer and list open follow-ups. I used `category` instead of the README's "tag" because our notes have categories, not tags.
 - **List-changed notification.** `create_note` and `delete_note` call `resourcesChanged()` on the handler's notify controls (`src/notifier.ts` holds them so `server.ts` does not import `index.ts`).
+
+## Fix: Claude's "failed to attach prompt/resource"
+
+Attaching a resource and a prompt from Claude failed at first. Two causes, both fixed in `src/server.ts` and redeployed:
+
+- **Blank category.** `category` was a strict list (`z.enum`). Claude's popup sends an empty string for a blank box, and the list rejected it, so the prompt failed. The argument is now a plain optional string. The handler ignores case and spaces, drops one trailing "s" (so `Meetings` means `meeting`), and treats blank or `all` as all notes. Any other word still summarizes all notes, but the prompt text first tells Claude the word was not recognised so it says so.
+- **Trailing slash.** Some clients write the resource address as `note://<id>/`. A second template now accepts that form.
+
+Checked live with `curl` against `/mcp`: `prompts/get` with `{}`, `""`, `call`, `Meetings` and `bad`, and `resources/read` with and without the slash. Attaching notes and the prompt now works in Claude.
+
+The live Worker was redeployed (latest version `9bf406e1-02ef-4d63-9f1d-5bc4528310bf`). For about a minute after a deploy, a few requests can still reach an older copy and show the old behaviour.
+
+## Why the category box is a text box, not a dropdown
+
+An MCP prompt argument has only a name, a description and a required flag, with no field for a list of choices. The server also answers `completion/complete` (via `completable()`, which returns `call`, `meeting`, `follow-up`, `other` filtered by what is typed), but Claude's popup does not show those suggestions. So the box stays a text box, and its placeholder lists the four names: `call, meeting, follow-up, other (blank = all)`. A real dropdown would need a tool with an enum argument or a widget (step 9).
 
 ## Files
 
 - `src/index.ts`: builds the handler once and hands its `notify` controls to `src/notifier.ts`.
-- `src/server.ts`: the four tools from step 02, plus the resource template and the prompt.
+- `src/server.ts`: the four tools from step 02, plus the resource templates and the prompt.
 - `src/notifier.ts`: a small shared box for the notify controls.
 - `test/notes.test.ts`: the step 02 tests plus resources (list, read, template, bad and unknown address) and the prompt.
 

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
+import { McpServer, ResourceTemplate, completable } from "@modelcontextprotocol/server";
 import { notifier } from "./notifier";
 import { z } from "zod";
 
@@ -181,6 +181,18 @@ export function createServer(): McpServer {
   // ---- Resources: the same notes, but chosen by the user or app, not by the model. ----
   // One template covers every note. The list callback tells clients which notes exist
   // right now; the read callback returns one note's text. Both read the same KV store the tools use.
+  const readNote = async (uri: URL, variables: Record<string, string | string[]>) => {
+    // Clients may add a trailing slash or change the case of the address, so tidy it before checking.
+    const raw = String(Array.isArray(variables.id) ? variables.id[0] : variables.id).replace(/\/+$/, "").toLowerCase();
+    const parsed = noteId.safeParse(raw);
+    if (!parsed.success) throw new Error("Not a valid note address. Use note://<id> with an id from the resource list.");
+    const note = await env.NOTES.get<Note>(keyFor(parsed.data), "json");
+    if (!note) throw new Error(`No note with id ${parsed.data}. It may have been deleted: refresh the resource list.`);
+    return {
+      contents: [{ uri: uri.href, mimeType: "text/plain", text: `${note.title} [${note.category}, ${note.createdAt}]\n\n${note.body}` }],
+    };
+  };
+
   server.registerResource(
     "note",
     new ResourceTemplate("note://{id}", {
@@ -206,16 +218,15 @@ export function createServer(): McpServer {
       description: "One saved Stockroom account note. The content is the note's title, category, date and text.",
       mimeType: "text/plain",
     },
-    async (uri, variables) => {
-      // Same UUID check as the tools, so a made-up address never reaches KV.
-      const parsed = noteId.safeParse(Array.isArray(variables.id) ? variables.id[0] : variables.id);
-      if (!parsed.success) throw new Error("Not a valid note address. Use note://<id> with an id from the resource list.");
-      const note = await env.NOTES.get<Note>(keyFor(parsed.data), "json");
-      if (!note) throw new Error(`No note with id ${parsed.data}. It may have been deleted: refresh the resource list.`);
-      return {
-        contents: [{ uri: uri.href, mimeType: "text/plain", text: `${note.title} [${note.category}, ${note.createdAt}]\n\n${note.body}` }],
-      };
-    },
+    readNote,
+  );
+
+  // Same notes, for clients that write the address with a trailing slash. Not shown in lists.
+  server.registerResource(
+    "note-slash",
+    new ResourceTemplate("note://{id}/", { list: undefined }),
+    { title: "Account note (trailing slash)", mimeType: "text/plain" },
+    readNote,
   );
 
   // ---- Prompt: a message template the person picks (often from a slash menu). ----
@@ -226,11 +237,20 @@ export function createServer(): McpServer {
       title: "Summarize my notes",
       description: "Ask for a short summary of the Stockroom account notes, optionally only one category.",
       argsSchema: z.object({
-        category: z.enum(CATEGORIES).optional().describe("Only summarize notes of this category. Leave empty for all notes."),
+        // A plain optional string, so a blank box is accepted. completable() adds the suggestion list for clients that ask for it (describe() goes inside it, and optional() outside).
+        category: completable(z.string().describe("call, meeting, follow-up, other (blank = all)"), (typed) =>
+          CATEGORIES.filter((c) => c.startsWith(String(typed ?? "").trim().toLowerCase())) as string[],
+        ).optional(),
       }),
     },
-    ({ category }) => {
+    ({ category: rawCategory }) => {
+      // Forgiving match: ignore case, spaces and one trailing "s" ("Meetings" -> "meeting").
+      const typed = (rawCategory ?? "").trim().toLowerCase();
+      const category = CATEGORIES.find((c) => c === typed || c === typed.replace(/s$/, ""));
       const scope = category ? `the notes in the "${category}" category` : "all of the account notes";
+      const unknown = typed !== "" && typed !== "all" && !category
+        ? `The category "${rawCategory}" is not one of call, meeting, follow-up or other, so summarize all notes and tell the user that. `
+        : "";
       return {
         messages: [
           {
@@ -238,7 +258,7 @@ export function createServer(): McpServer {
             content: {
               type: "text" as const,
               text:
-                `Summarize ${scope} from the Stockroom notes server. ` +
+                unknown + `Summarize ${scope} from the Stockroom notes server. ` +
                 "Use the list_notes tool to find them, then get_note to read the ones you need (or read their note:// resources). " +
                 "Group the summary by customer, and finish with a list of follow-ups that were promised and not yet done. " +
                 "If there are no matching notes, say so instead of guessing.",
