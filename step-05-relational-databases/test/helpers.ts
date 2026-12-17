@@ -1,0 +1,59 @@
+import { env, exports } from "cloudflare:workers";
+import { authFor, ORG_CLAIM } from "../src/auth";
+
+export const BASE = "http://localhost:8787";
+export const RESOURCE = `${BASE}/mcp`;
+
+// Sign up a real user through the Worker; the sign-up hook gives them their own company.
+export async function signUp(email: string): Promise<{ userId: string; orgId: string }> {
+  const response = await exports.default.fetch(`${BASE}/api/auth/sign-up/email`, {
+    method: "POST",
+    headers: { origin: BASE, "content-type": "application/json" },
+    body: JSON.stringify({ name: email.split("@")[0], email, password: "a-long-test-password-1" }),
+  });
+  if (!response.ok) throw new Error(`sign-up failed: ${await response.text()}`);
+  const row = await env.AUTH_DB.prepare("SELECT m.userId, m.organizationId AS orgId FROM member m JOIN user u ON u.id = m.userId WHERE u.email = ?")
+    .bind(email)
+    .first<{ userId: string; orgId: string }>();
+  return row!;
+}
+
+// A token signed with the server's real key, so we can vary one thing at a time.
+export async function tokenFor(who: { userId: string; orgId: string }, overrides: Record<string, unknown> = {}): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const { token } = await authFor(env).api.signJWT({
+    body: {
+      payload: {
+        sub: who.userId,
+        [ORG_CLAIM]: who.orgId,
+        iss: `${BASE}/api/auth`,
+        aud: RESOURCE,
+        azp: "test-client",
+        scope: "mcp:tools",
+        iat: now,
+        exp: now + 600,
+        ...overrides,
+      },
+    },
+  });
+  return token;
+}
+
+export function mcpPost(token: string | null, method: string, params: Record<string, unknown> = {}): Promise<Response> {
+  return exports.default.fetch(RESOURCE, {
+    method: "POST",
+    headers: {
+      host: "localhost:8787", // real clients always send it; the MCP handler checks it
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+}
+
+export async function reply(response: Response): Promise<any> { // any: each MCP method returns a different shape
+  const text = await response.text();
+  const data = text.split("\n").find((line) => line.startsWith("data: "));
+  return JSON.parse(data ? data.slice("data: ".length) : text);
+}
