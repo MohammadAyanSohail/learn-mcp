@@ -14,5 +14,5 @@
     "types": ["node", "@cloudflare/vitest-plugin/types"]
   },
   // .cloudflare/types holds the Env and runtime types that cf workers types generates.
-  "include": ["src", "test", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts", ".cloudflare/types"]
+  "include": ["src", "test", "scripts", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts", ".cloudflare/types"]
 }

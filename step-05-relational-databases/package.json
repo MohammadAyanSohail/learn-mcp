@@ -11,7 +11,8 @@
     "typecheck": "cf workers types && tsc",
     "auth:generate": "auth generate --config auth.cli.ts --output migrations/0001_better_auth.sql -y",
     "db:migrate": "cf d1 migrations apply 2a8ad53e-3a75-47bb-ba3a-e44bfb93789e --dir migrations --local",
-    "db:migrate:remote": "cf d1 migrations apply 2a8ad53e-3a75-47bb-ba3a-e44bfb93789e --dir migrations"
+    "db:migrate:remote": "cf d1 migrations apply 2a8ad53e-3a75-47bb-ba3a-e44bfb93789e --dir migrations",
+    "db:neon:migrate": "node scripts/migrate.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.30",
@@ -20,12 +21,14 @@
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "0.34.1",
     "better-auth": "1.7.30",
+    "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.1.1",
     "@cloudflare/vitest-plugin": "1.12.1",
     "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
     "auth": "1.7.30",
     "cf": "1.1.0",
     "typescript": "7.0.2",
