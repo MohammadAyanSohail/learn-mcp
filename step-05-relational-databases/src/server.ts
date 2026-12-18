@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { McpServer, type ServerContext } from "@modelcontextprotocol/server";
+import { withClient } from "./db";
 import { identityOf } from "./identity";
+import { answer, compare, COMPARISON_NAMES, COMPARISONS, describeSchema, QUESTION_NAMES, QUESTIONS, type Row } from "./sales";
 import { z } from "zod";
 
 // Business data (sales) lives in Neon Postgres, reached through db.ts, never in a variable in this file.
@@ -31,6 +33,15 @@ function guard<A, R>(
     }
   };
 }
+
+// Rows as short lines for the text part of a result (the full rows are in structuredContent).
+// At most 30 lines, so a long answer does not flood the model's context.
+function formatRows(rows: Row[]): string {
+  const shown = rows.slice(0, 30).map((r) => "- " + Object.entries(r).map(([k, v]) => `${k}: ${v}`).join(", "));
+  return shown.join("\n") + (rows.length > 30 ? `\n(${rows.length - 30} more rows in the structured result)` : "");
+}
+
+const rowSchema = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));
 
 // A factory: every call builds a brand-new server, so nothing from one
 // request can leak into another.
@@ -91,7 +102,112 @@ export function createServer(): McpServer {
     },
   );
 
-  // The read-only sales tools (describe_schema, answer_business_question, compare_designs) come next.
+  // ---- Sales tools: read-only, and always about the signed-in user's own company. ----
+  // None of them takes SQL, a table name or a company id. The model picks a named question; the
+  // company comes from the verified token (identityOf), and every query filters on it.
+
+  server.registerTool(
+    "describe_schema",
+    {
+      title: "Describe the sales database",
+      description:
+        "Describe Stockroom's sales database: its tables (categories, products, customers, orders, order_items), " +
+        "each table's columns and types, primary keys, foreign keys and unique constraints, and how many rows your company has in each. " +
+        "Use this to explain how the data is organised or how the tables relate. It returns no sales figures: for those, use answer_business_question.",
+      inputSchema: z.object({}),
+      outputSchema: z.object({
+        tables: z.array(
+          z.object({
+            table: z.string(),
+            rowsInYourCompany: z.number().int(),
+            columns: z.array(z.object({ name: z.string(), type: z.string(), nullable: z.boolean() })),
+            primaryKey: z.array(z.string()),
+            foreignKeys: z.array(z.object({ columns: z.array(z.string()), references: z.string() })),
+            unique: z.array(z.array(z.string())),
+          }),
+        ),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    guard(async (_args, ctx) => {
+      const { orgId } = identityOf(ctx);
+      const tables = await withClient(env, (client) => describeSchema(client, orgId));
+      const text = tables
+        .map(
+          (t) =>
+            `${t.table} (${t.rowsInYourCompany} rows): ${t.columns.map((c) => c.name).join(", ")}\n` +
+            `  primary key (${t.primaryKey.join(", ")})` +
+            t.foreignKeys.map((f) => `; (${f.columns.join(", ")}) -> ${f.references}`).join(""),
+        )
+        .join("\n");
+      return ok(text, { tables });
+    }),
+  );
+
+  server.registerTool(
+    "answer_business_question",
+    {
+      title: "Answer a sales question",
+      description:
+        "Answer one of ten fixed questions about your company's sales, using the normalized sales tables. " +
+        "Pick the question that matches what the user asked:\n" +
+        QUESTION_NAMES.map((q) => `- ${q}: ${QUESTIONS[q].describe}`).join("\n") +
+        "\nIf none of these fits, say so rather than picking the nearest one. Amounts are in Pakistani rupees (Rs).",
+      inputSchema: z.object({
+        question: z.enum(QUESTION_NAMES).describe("Which question to answer."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(20)
+          .default(5)
+          .describe("How many rows for top_products, top_customers and largest_orders, 1 to 20. Defaults to 5. Ignored by the others."),
+      }),
+      outputSchema: z.object({ question: z.enum(QUESTION_NAMES), rows: z.array(rowSchema) }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    guard(async ({ question, limit }, ctx) => {
+      const { orgId } = identityOf(ctx);
+      const rows = await withClient(env, (client) => answer(client, orgId, question, limit));
+      const text = rows.length
+        ? `${question} (${rows.length} row${rows.length === 1 ? "" : "s"}):\n${formatRows(rows)}`
+        : `${question}: no sales data for your company yet.`;
+      return ok(text, { question, rows });
+    }),
+  );
+
+  server.registerTool(
+    "compare_designs",
+    {
+      title: "Compare the spreadsheet with the normalized tables",
+      description:
+        "Ask the same question of Stockroom's old flat spreadsheet (staging.flat_sales) and of the normalized tables, " +
+        "and show where the answers differ and which anomaly causes it. Use this to explain why the data was normalized, " +
+        "or why the spreadsheet gave a wrong or inconsistent answer (for example a customer with two cities). Comparisons:\n" +
+        COMPARISON_NAMES.map((c) => `- ${c}: ${COMPARISONS[c].describe}`).join("\n"),
+      inputSchema: z.object({ comparison: z.enum(COMPARISON_NAMES).describe("Which question to ask of both designs.") }),
+      outputSchema: z.object({
+        comparison: z.enum(COMPARISON_NAMES),
+        flat: z.array(rowSchema),
+        normalized: z.array(rowSchema),
+        onlyInFlat: z.array(rowSchema).describe("Rows the spreadsheet gives that the normalized tables do not."),
+        onlyInNormalized: z.array(rowSchema).describe("Rows the normalized tables give that the spreadsheet does not."),
+        anomaly: z.string().describe("Which design problem explains the difference."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    guard(async ({ comparison }, ctx) => {
+      const { orgId } = identityOf(ctx);
+      const result = await withClient(env, (client) => compare(client, orgId, comparison));
+      const differ = result.onlyInFlat.length + result.onlyInNormalized.length > 0;
+      const text =
+        `${comparison}: ${differ ? "the designs differ." : "both designs agree."}\n` +
+        (result.onlyInFlat.length ? `Only in the spreadsheet:\n${formatRows(result.onlyInFlat)}\n` : "") +
+        (result.onlyInNormalized.length ? `Only in the normalized tables:\n${formatRows(result.onlyInNormalized)}\n` : "") +
+        `Why: ${result.anomaly}`;
+      return ok(text, { comparison, ...result });
+    }),
+  );
 
   return server;
 }

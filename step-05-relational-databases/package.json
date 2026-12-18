@@ -12,7 +12,8 @@
     "auth:generate": "auth generate --config auth.cli.ts --output migrations/0001_better_auth.sql -y",
     "db:migrate": "cf d1 migrations apply 2a8ad53e-3a75-47bb-ba3a-e44bfb93789e --dir migrations --local",
     "db:migrate:remote": "cf d1 migrations apply 2a8ad53e-3a75-47bb-ba3a-e44bfb93789e --dir migrations",
-    "db:neon:migrate": "node scripts/migrate.ts"
+    "db:neon:migrate": "node scripts/migrate.ts",
+    "db:seed": "node scripts/seed-company.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.30",

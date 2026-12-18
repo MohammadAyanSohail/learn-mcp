@@ -64,7 +64,7 @@ orders AS (
   FROM generate_series(1, 360) AS n
 ),
 lines AS (
-  SELECT o.*, l, (o.n * 5 + l * 3) % 15 AS p, 1 + (o.n * l) % 10 AS quantity
+  SELECT o.*, l, (o.n * 7 + l * 4) % 15 AS p, 1 + (o.n * l) % 10 AS quantity
   FROM orders o
   CROSS JOIN LATERAL generate_series(1, 1 + o.n % 3) AS l
 )
