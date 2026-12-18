@@ -1,3 +1,5 @@
+Live MCP URL: https://learn-mcp-step-05.mayansohail.workers.dev/mcp
+
 # Step 05 notes: from a flat spreadsheet to 3NF
 
 Stockroom's sales used to live in one spreadsheet. Migration `0001_flat_sales.sql` loads it as-is into
@@ -80,3 +82,13 @@ erDiagram
         numeric unit_price "price on the day of sale"
     }
 ```
+
+
+
+# Reflection:
+
+- **What I learned:** How to and why use a separate database for business data using Neon Postgres, how to design tables with NF1, NF2, and NF3. In table designing, messy data showed initially, that a customer, Karachi Foods, had two cities, Karachi and Hyderabad. Assuming that each customer had one branch in one city, this would be wrong. However, creating separate tables and linking them together forces one city to be used, in this case, Karachi only. The same happened for orders. Each order used to be mixed up, but then it was separated into orders for each customer, each order containing separate lines for each product, linked. This process is called normalization.
+
+- **What was hard and how I got past it:** It was hard to understand why we should use separate tables for each category and how they would link together, but using Claude as my guide helped me understand it visually, using diagrams. I also raised the question "What if a customer with the same brand has two branches in different cities?", the fix to which I guessed was adding another table for cities, but then Claude corrected me and said that it would be more suitable to add a separate table for branches, not cities, since a city is a common value. A branch has its own address/contact details.
+
+- **What I will learn next on my own:** I am curious to learn about how an index makes top customers faster and how to see it with EXPLAIN. Also, I'd like to learn about when a real life company would not normalize on purpose, and how to add live data to the branches without affecting past orders.
