@@ -10,8 +10,8 @@
     "test": "vitest run",
     "typecheck": "cf workers types && tsc",
     "auth:generate": "auth generate --config auth.cli.ts --output migrations/0001_better_auth.sql -y",
-    "db:migrate": "cf d1 migrations apply 345a10e0-882c-431c-bf7a-21404b25e7fd --dir migrations --local",
-    "db:migrate:remote": "cf d1 migrations apply 345a10e0-882c-431c-bf7a-21404b25e7fd --dir migrations"
+    "db:migrate": "cf d1 migrations apply 2a8ad53e-3a75-47bb-ba3a-e44bfb93789e --dir migrations --local",
+    "db:migrate:remote": "cf d1 migrations apply 2a8ad53e-3a75-47bb-ba3a-e44bfb93789e --dir migrations"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.30",

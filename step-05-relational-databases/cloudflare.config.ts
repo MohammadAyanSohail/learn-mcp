@@ -16,8 +16,7 @@ export default defineConfig({
 			// Apply the auth tables with: npm run db:migrate (local) or npm run db:migrate:remote
 			AUTH_DB: bindings.d1({
 				name: "learn-mcp-step-05-auth",
-				// TODO: replace with the id of the new learn-mcp-step-05-auth database once it is created.
-				id: "345a10e0-882c-431c-bf7a-21404b25e7fd",
+				id: "2a8ad53e-3a75-47bb-ba3a-e44bfb93789e",
 			}),
 			// Still step 04's notes namespace on purpose: Neon replaces the notes later in step 05.
 			NOTES: bindings.kv({
