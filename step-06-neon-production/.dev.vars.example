@@ -1,0 +1,6 @@
+# Copy to .dev.vars and fill in. Never commit .dev.vars.
+# Generate a secret with: openssl rand -hex 32
+BETTER_AUTH_SECRET=replace-with-a-long-random-string
+BETTER_AUTH_URL=http://localhost:5173
+# Your step-06-dev Neon branch (Neon console > Connect). The tests also make a throwaway database on it.
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=require

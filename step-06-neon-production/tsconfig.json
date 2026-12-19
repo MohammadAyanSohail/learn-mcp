@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": ["esnext"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "strict": true,
+    // Only check types. cf builds the code with Cloudflare's Vite plugin.
+    "noEmit": true,
+    "skipLibCheck": true,
+    // Lets cloudflare.config.ts import ./src/index.ts by its real file name.
+    "allowImportingTsExtensions": true,
+    "types": ["node", "@cloudflare/vitest-plugin/types"]
+  },
+  // .cloudflare/types holds the Env and runtime types that cf workers types generates.
+  "include": ["src", "test", "scripts", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts", ".cloudflare/types"]
+}
