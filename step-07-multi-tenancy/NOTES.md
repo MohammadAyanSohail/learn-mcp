@@ -35,7 +35,7 @@ I queried both databases as the owner:
 - Reconnecting ChatGPT kept signing in as Shop. The browser was still signed in to the server, and deleting the connector doesn't end that. There is no "sign out" link on the consent page yet.
 - The server sends no email, so before Shop could accept the invitation, its address had to be marked verified in D1 by hand.
 
-Practice: 
+Practice: 1 D, 2 B, 3 A, 4 C, 5 B, 6 A, 7 C, 8 A, 9 B, 10 C, 11 A, 12 B, 13 D, 14 A, 15 D (14 of 15; missed 6, the answer is D)
 
 # Reflection:
 
