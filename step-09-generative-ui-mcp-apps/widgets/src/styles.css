@@ -1,0 +1,33 @@
+/* The host passes its own colours and fonts as CSS variables. Each one has a fallback for light and
+   dark, for a host that leaves some out. */
+:root {
+	color-scheme: light dark;
+	--text: var(--color-text-primary, light-dark(#1a1a1a, #f2f2f2));
+	--muted: var(--color-text-secondary, light-dark(#5c6066, #b4b8be));
+	--line: var(--color-border-primary, light-dark(#d9dce0, #45484d));
+	--bar: var(--color-text-info, light-dark(#2563a8, #7ab4f0));
+	--danger: var(--color-text-danger, light-dark(#a4262c, #ff9a9f));
+}
+html, body { margin: 0; background: transparent; color: var(--text); }
+body { font: 14px/1.4 var(--font-sans, system-ui, sans-serif); }
+main { padding: 12px; }
+h1 { font-size: 15px; margin: 0 0 8px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--muted); }
+.error { color: var(--danger); }
+.track { min-width: 80px; width: 45%; }
+.bar { height: 10px; border-radius: 3px; background: var(--bar); }
+button, select, input {
+	font: inherit; color: inherit; background: transparent;
+	border: 1px solid var(--line); border-radius: var(--border-radius-md, 6px); padding: 6px 10px;
+}
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.6; }
+:focus-visible { outline: 2px solid var(--bar); outline-offset: 2px; }
+select option { color: CanvasText; background: Canvas; }
+label { display: flex; flex-direction: column; gap: 4px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 8px; }
+.pager { align-items: center; margin-top: 8px; }
