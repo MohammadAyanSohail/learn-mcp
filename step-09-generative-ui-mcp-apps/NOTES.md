@@ -43,7 +43,8 @@ Differences noticed: after I redeployed with a new result field (`totalOrders`),
 
 The screens hold no company data of their own: it arrives with each tool result. No tool takes a company id, and `test/tenancy/cross-tenant.test.ts` and `test/tenant-matrix.test.ts` check that the order list, the form's drop-down lists and the screen files give nothing of another company away.
 
-Practice: 
+Practice: 1 C, 2 C, 3 C, 4 D, 5 A, 6 A, 7 D, 8 C, 9 B, 10 C, 11 D, 12 D, 13 D, 14 C, 15 A (11 of 15)
+Retry: 1 B, 2 B, 3 B, 4 A (answers given after the missed questions were explained)
 
 ## Reflection
 
