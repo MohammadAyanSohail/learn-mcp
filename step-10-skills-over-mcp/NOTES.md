@@ -3,9 +3,9 @@ Live MCP URL: https://learn-mcp-step-10.mayansohail.workers.dev/mcp
 # Step 10 notes: Skills over MCP
 
 Route: FDE Hackathon
-Hours: in class __ · at home __ · total __
+Hours: in class 1 · at home 2 · total 3
 
-Defence video: (paste the link)
+Defence video: https://drive.google.com/file/d/1-bASltzkxnG_GrNBwBxV9-7N1H89UBEj/view?usp=sharing
 
 ## What I built and how to run it
 
@@ -49,8 +49,6 @@ Practice: 1 B, 2 C, 3 D, 4 B, 5 C, 6 A, 7 D, 8 B, 9 C, 10 A, 11 C, 12 A, 13 A, 1
 
 - **What I learned:** Think of tools as hands for the brain (AI model), and the skills as knowledge for the brain which makes it an expert in what the skill is for. This MCP server now serves both. Every organization gets the same skill for monthly reviews and a 'playbook' which is based on each organization's own set of rules. The same company rules apply, which means that one company cannot see another comapny's playbook. Also, untrusted text is treated as info, and not commands to obey.
 
-  
 - **What was hard, and how I got past it:** When testing in Claude, it said that orders >5,000 needed approval, but the company's threshold for large orders was still 100,000. Claude pointed it out, and the playbook's wording was changed so that a step's personal amount wins. For ChatGPT, it did not load any skill, and the session confirmed that it did not get any skills, however, the tools still work, and it's noted in the notes.
 
-  
 - **What I will learn next on my own:** I want to run evals to make sure that a skill really does improve the answer, by asking for the same review multiple times with and without it and comparing the results. I also want to try malicious text in the playbook to see how the model handles it, and check for ChatGPT later once its support for MCP skills improves.
