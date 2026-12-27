@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Widget test host</title>
+    <style>
+      body { font: 14px system-ui; margin: 16px; }
+      body.dark { background: #212121; color: #eee; }
+      iframe { width: min(720px, 100%); height: 520px; border: 1px solid #888; border-radius: 8px; margin-top: 8px; }
+      pre { white-space: pre-wrap; }
+      a { margin-right: 10px; color: inherit; }
+    </style>
+  </head>
+  <body>
+    <nav id="links"></nav>
+    <iframe id="frame" sandbox="allow-scripts" title="Widget under test"></iframe>
+    <pre id="log" aria-live="polite"></pre>
+    <script type="module" src="./src/harness.ts"></script>
+  </body>
+</html>
