@@ -3,17 +3,17 @@ Live MCP URL: https://learn-mcp-step-11.mayansohail.workers.dev/mcp
 # Step 11 notes: per-user state with Durable Objects
 
 Route: FDE Hackathon
-Hours: in class __ · at home __ · total __
+Hours: in class 0 · at home 2 · total 2
 
 ## What I built and how to run it
 
 Step 10's server now remembers a draft order between messages.
 
-| Tool | What it does |
-| --- | --- |
-| `add_to_draft` | adds products to my draft, a bit at a time |
-| `view_draft` | shows the draft, changes nothing |
-| `clear_draft` | deletes the draft |
+| Tool           | What it does                                              |
+| -------------- | --------------------------------------------------------- |
+| `add_to_draft` | adds products to my draft, a bit at a time                |
+| `view_draft`   | shows the draft, changes nothing                          |
+| `clear_draft`  | deletes the draft                                         |
 | `submit_draft` | writes the draft to Neon as a real order, then empties it |
 
 ```
@@ -38,13 +38,13 @@ Run it: `npm install`, `npm test` (needs the `step-11-dev` Neon branch), `npm ru
 
 ## Testing in Claude and ChatGPT
 
-| Check | Claude (Shop) | ChatGPT (Retailer) |
-| --- | --- | --- |
-| Draft built over several messages | yes | yes |
-| Submitted | yes, SO-1361, Rs. 15,855 | yes, SO-1361, Rs. 15,855 |
-| Asked me to confirm before submitting | no, it submitted right away | yes |
-| 30 calls in a row | 20 accepted, 21st refused (`RATE_LIMITED`) | 20 accepted, 21st refused (`RATE_LIMITED`) |
-| Draft shown, then deleted | yes, 20 Black Tea | yes, 20 Black Tea |
+| Check                                 | Claude (Shop)                              | ChatGPT (Retailer)                         |
+| ------------------------------------- | ------------------------------------------ | ------------------------------------------ |
+| Draft built over several messages     | yes                                        | yes                                        |
+| Submitted                             | yes, SO-1361, Rs. 15,855                   | yes, SO-1361, Rs. 15,855                   |
+| Asked me to confirm before submitting | no, it submitted right away                | yes                                        |
+| 30 calls in a row                     | 20 accepted, 21st refused (`RATE_LIMITED`) | 20 accepted, 21st refused (`RATE_LIMITED`) |
+| Draft shown, then deleted             | yes, 20 Black Tea                          | yes, 20 Black Tea                          |
 
 Both orders are numbered SO-1361 because the two companies have separate data.
 
@@ -58,8 +58,10 @@ Practice:
 
 ## Reflection
 
-- **What I learned:**
+- **What I learned:** A Cloudflare Worker is stateless, which means that it forgets everything on the next request or call. This means that anything which neds to be exact must have a 'home'. With Durable Objects, every person in every company gets its own storage compartment, and I used it for a draft_order tool and rate limited it to 20 writes/min. The real orders and other sales data is saved in Neon DB. With this, every draft's ID stops a repeated submit from creating a duplicate order.
 
-- **What was hard, and how I got past it:**
+  
 
-- **What I will learn next on my own:**
+- **What was hard, and how I got past it:** There was no major challenges, apart from creating Hyperdrive initially, which failed with 'fetch failed'. It was probablity a small network issue, and re-running worked. I was also surprised to see that Claude submitted the order straight away when I asked it to, but ChatGPT asked me once more, even after I gave it the green light. I also realized that the tool can only ask the model to confirm, and the app makes a decision to choose what to show to me.
+
+- **What I will learn next on my own:** Next, I want to understand queues, so that a large order import can run in the background when the user keeps chatting with the model. I also want to see how a server can force a real 'yes' signal instead of depending on the model making a decision.
