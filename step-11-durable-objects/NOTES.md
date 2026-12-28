@@ -1,0 +1,65 @@
+Live MCP URL: https://learn-mcp-step-11.mayansohail.workers.dev/mcp
+
+# Step 11 notes: per-user state with Durable Objects
+
+Route: FDE Hackathon
+Hours: in class __ · at home __ · total __
+
+## What I built and how to run it
+
+Step 10's server now remembers a draft order between messages.
+
+| Tool | What it does |
+| --- | --- |
+| `add_to_draft` | adds products to my draft, a bit at a time |
+| `view_draft` | shows the draft, changes nothing |
+| `clear_draft` | deletes the draft |
+| `submit_draft` | writes the draft to Neon as a real order, then empties it |
+
+```
+chat ──▶ Worker ──▶ UserState (one per company + user) : draft, write limit
+                        │ submit_draft
+                        ▼
+                      Neon : the real order
+```
+
+- **One notepad per person per company.** The Durable Object is named `org:<orgId>:user:<userId>`, taken from the sign-in token and never from tool input.
+- **Write limit:** 20 changes in any 60 seconds. All write tools share it, including the ones from earlier steps.
+- **Old drafts:** an alarm deletes a draft left untouched for 24 hours.
+
+Run it: `npm install`, `npm test` (needs the `step-11-dev` Neon branch), `npm run deploy`.
+
+## My decisions
+
+- **Why a Durable Object, not Workers KV or a variable:** a variable is lost when the Worker restarts, and KV can be up to a minute out of date. A draft and a counter must be exact.
+- **Submitting twice cannot make two orders.** The draft's ID is sent with the order, so a retry gets the same order back.
+- **The draft is locked while it is being submitted**, so no new line can slip in and be lost.
+- **One shared enterprise Hyperdrive.** The free plan allows 10 configs, so step 11 reuses `learn-mcp-step-10-enterprise`, which points at the same database.
+
+## Testing in Claude and ChatGPT
+
+| Check | Claude (Shop) | ChatGPT (Retailer) |
+| --- | --- | --- |
+| Draft built over several messages | yes | yes |
+| Submitted | yes, SO-1361, Rs. 15,855 | yes, SO-1361, Rs. 15,855 |
+| Asked me to confirm before submitting | no, it submitted right away | yes |
+| 30 calls in a row | 20 accepted, 21st refused (`RATE_LIMITED`) | 20 accepted, 21st refused (`RATE_LIMITED`) |
+| Draft shown, then deleted | yes, 20 Black Tea | yes, 20 Black Tea |
+
+Both orders are numbered SO-1361 because the two companies have separate data.
+
+**The confirmation difference:** `submit_draft` asks the model to get a yes first, but the server does not enforce it, so each app handles it in its own way. Step 16 adds a confirmation that the server enforces.
+
+## Tenant isolation
+
+The object's name holds both the company and the user, so nobody can name someone else's draft. `test/draft.test.ts` covers the drafts and the limit, and the cross-tenant tests from earlier steps still pass.
+
+Practice:
+
+## Reflection
+
+- **What I learned:**
+
+- **What was hard, and how I got past it:**
+
+- **What I will learn next on my own:**
