@@ -54,7 +54,8 @@ Both orders are numbered SO-1361 because the two companies have separate data.
 
 The object's name holds both the company and the user, so nobody can name someone else's draft. `test/draft.test.ts` covers the drafts and the limit, and the cross-tenant tests from earlier steps still pass.
 
-Practice:
+Practice: 1 A, 2 D, 3 A, 4 A, 5 D, 6 B, 7 C, 8 B, 9 D, 10 A, 11 B, 12 C, 13 C, 14 C, 15 D
+Score: 10/15 (missed 5, 6, 8, 13, 14), from a quiz run.
 
 ## Reflection
 
