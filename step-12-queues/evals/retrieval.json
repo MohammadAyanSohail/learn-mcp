@@ -1,0 +1,21 @@
+{
+  "about": "Twelve questions, six per company: five the policies answer and one they do not. 'expect' is the document and rule number a good search returns in its top three, or 'abstain'. Floors are the lowest scores allowed: 'real' for npm run eval:retrieval (bge-m3), 'fake' for the test embedder that CI uses (it only knows shared words, so its baseline is lower, and its found ignores the threshold). Raise a floor when a change improves retrieval; never lower one to make a failing build pass.",
+  "floors": {
+    "real": { "found": 1, "abstained": 1 },
+    "fake": { "found": 0.6, "abstained": 1 }
+  },
+  "questions": [
+    { "company": "shop", "question": "Can I give a newcomer 15% off?", "expect": { "document": "discounts", "line": 1 } },
+    { "company": "shop", "question": "How long does a customer have to send back unopened goods?", "expect": { "document": "returns", "line": 1 } },
+    { "company": "shop", "question": "Can a customer return juice that arrived spoiled?", "expect": { "document": "returns", "line": 3 } },
+    { "company": "shop", "question": "How many days do customers have to pay a credit invoice?", "expect": { "document": "credit-terms", "line": 2 } },
+    { "company": "shop", "question": "Who is allowed to buy on credit?", "expect": { "document": "credit-terms", "line": 1 } },
+    { "company": "shop", "question": "What is the capital of France?", "expect": "abstain" },
+    { "company": "retail", "question": "What is the biggest discount staff can offer?", "expect": { "document": "discounts", "line": 1 } },
+    { "company": "retail", "question": "How long do I have to report a faulty item?", "expect": { "document": "returns", "line": 2 } },
+    { "company": "retail", "question": "How is a refund paid back to the customer?", "expect": { "document": "returns", "line": 4 } },
+    { "company": "retail", "question": "What happens when a business customer pays late?", "expect": { "document": "credit-terms", "line": 3 } },
+    { "company": "retail", "question": "Is there a reward for paying an invoice early?", "expect": { "document": "credit-terms", "line": 4 } },
+    { "company": "retail", "question": "Who won the cricket world cup?", "expect": "abstain" }
+  ]
+}

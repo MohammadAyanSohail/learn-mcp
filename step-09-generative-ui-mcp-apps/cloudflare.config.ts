@@ -52,8 +52,10 @@ export default defineConfig(({ mode }) => ({
 			// The enterprise company's own database: a separate Neon project, same tables and policies,
 			// also reached as app_connector with caching off (enterprise/hyperdrive.json). Only
 			// src/router.ts picks it. Locally it connects to that project, which holds sample data only.
+			// Step 9 shares step 10's enterprise config (same database, role and settings), because the
+			// free plan allows only 10 Hyperdrive configs.
 			HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
-				id: "6edd581a355a40c383783716f2ff1780",
+				id: "83503ee199f749fb95507601bd574bbb",
 				dev: { connectionString: localConnector(mode, "enterprise") },
 			}),
 		},
