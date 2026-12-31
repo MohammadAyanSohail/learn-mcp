@@ -53,7 +53,8 @@ export default defineConfig(({ mode }) => ({
 			// also reached as app_connector with caching off (enterprise/hyperdrive.json). Only
 			// src/router.ts picks it. Locally it connects to that project, which holds sample data only.
 			HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
-				id: "f3a22bf151634040b0e1d1888f7ee363",
+				// Shared with step 10 (same database and role): the free plan allows 10 Hyperdrive configs.
+				id: "83503ee199f749fb95507601bd574bbb",
 				dev: { connectionString: localConnector(mode, "enterprise") },
 			}),
 		},

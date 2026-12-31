@@ -1,0 +1,11 @@
+customer,product,quantity,order_date,unit_price
+Karachi Foods,Basmati Rice 5kg,10,2026-12-01,2500
+Lahore Mart,Cooking Oil 5L,4,2026-12-02,
+Indus Traders,Black Tea 950g,6,2026-12-03,1900
+Gulberg Fresh,White Sugar 5kg,12,,
+Capital Grocers,Chakki Atta 10kg,8,2026-12-05,1700
+Nobody Store,Dish Soap 1L,3,2026-12-06,
+Pindi Wholesale,Green Tea 500g,5,2026-12-07,
+Multan Corner Store,Garam Masala 100g,0,2026-12-08,
+Sialkot Supplies,Sella Rice 10kg,2,2027-05-01,
+orders@peshawarprov.example,Red Chilli Powder 400g,7,2026-12-09,550
