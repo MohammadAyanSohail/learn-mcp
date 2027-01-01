@@ -82,6 +82,14 @@ export function registerReportTools(server: McpServer): void {
     },
     guard(
       rateLimited(async ({ fromYear, toYear = fromYear }, ctx: ServerContext) => {
+        // What the app says it can do. Names only, no data: it shows why a task was or wasn't offered.
+        const envelope = ctx.mcpReq.envelope as Record<string, { extensions?: object } | string | undefined> | undefined;
+        const capabilities = envelope?.["io.modelcontextprotocol/clientCapabilities"];
+        console.log("task request", {
+          protocol: envelope?.["io.modelcontextprotocol/protocolVersion"] ?? "older than 2026-07-28",
+          supports: typeof capabilities === "object" ? Object.keys(capabilities) : [],
+          extensions: typeof capabilities === "object" ? Object.keys(capabilities.extensions ?? {}) : [],
+        });
         // Asked first: an app that can't follow a task must not leave a report running that it never hears of.
         if (!declaresTasksExtension(ctx)) {
           return fail("This app does not support MCP Tasks. Nothing was started. Use start_sales_report, then get_report_status.");
@@ -98,8 +106,8 @@ export function registerReportTools(server: McpServer): void {
     ),
   );
 
-  registerAppTool(
-    server,
+  // No card here: the card from the start tool calls this itself, so a card per check would only repeat it.
+  server.registerTool(
     "get_report_status",
     {
       title: "Check a sales report",
@@ -110,7 +118,6 @@ export function registerReportTools(server: McpServer): void {
       inputSchema: z.object({ reportId }),
       outputSchema: statusSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
-      _meta: { ui: { resourceUri: WIDGETS.report.uri } },
     },
     guard(async ({ reportId }, ctx) => {
       const { userId, role } = tenantOf(ctx);

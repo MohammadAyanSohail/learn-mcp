@@ -9,7 +9,6 @@ const SCREENS = {
   open_order_form: "ui://widgets/order-form.html",
   start_sales_report: "ui://widgets/task-status.html",
   generate_sales_report: "ui://widgets/task-status.html",
-  get_report_status: "ui://widgets/task-status.html",
 };
 
 let token: string;
