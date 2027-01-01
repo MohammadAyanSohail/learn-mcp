@@ -19,6 +19,21 @@ export type FormData = {
 	truncated: boolean;
 };
 
+type Ranked = { name: string; revenue: number };
+
+export type ReportData = {
+	reportId: string;
+	year: number;
+	toYear: number;
+	status: "awaiting_confirmation" | "building" | "awaiting_approval" | "published" | "expired" | "refused" | "failed" | "cancelled";
+	currentStep: string;
+	finished: boolean;
+	reason: string | null;
+	summary: { orders: number; revenue: number; bestMonth: string | null; topProducts: Ranked[]; topCustomers: Ranked[] } | null;
+};
+// What start_sales_report answers (reportId), or the task handle from generate_sales_report (taskId).
+export type ReportHandle = { reportId: string } | { taskId: string };
+
 export type CreatedOrder = { orderNumber: string; customer: string; total: number; replayed: boolean };
 
 type Fields = Record<string, unknown>;
@@ -28,6 +43,9 @@ export const isOrders = (value: unknown): value is OrdersData => Array.isArray(o
 export const isSummary = (value: unknown): value is SummaryData => Array.isArray(object(value)?.groups) && object(object(value)?.totals) !== null;
 export const isForm = (value: unknown): value is FormData => Array.isArray(object(value)?.customers) && Array.isArray(object(value)?.products);
 export const isCreated = (value: unknown): value is CreatedOrder => typeof object(value)?.orderNumber === "string";
+
+export const isReport = (value: unknown): value is ReportData => typeof object(value)?.reportId === "string" && typeof object(value)?.status === "string";
+export const isReportHandle = (value: unknown): value is ReportHandle => typeof object(value)?.reportId === "string" || typeof object(value)?.taskId === "string";
 
 export const money = (amount: number) => `Rs ${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 

@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { declaresTasksExtension } from "@modelcontextprotocol/server/ext/tasks";
@@ -7,6 +8,7 @@ import { reportTasks } from "./report-tasks";
 import { APPROVAL_EVENT, type Approval, type ReportParams } from "./report-workflow";
 import { closeReport, createReport, findReport, MAX_YEARS } from "./reports";
 import { fail, guard, ok } from "./results";
+import { WIDGETS } from "./widgets";
 import { envelopeOf, forTenant, tenantOf } from "./tenant";
 import { rateLimited } from "./user-state-client";
 
@@ -38,7 +40,8 @@ async function startReport(ctx: ServerContext, year: number, toYear = year): Pro
 }
 
 export function registerReportTools(server: McpServer): void {
-  server.registerTool(
+  registerAppTool(
+    server,
     "start_sales_report",
     {
       title: "Start a year-end sales report",
@@ -50,6 +53,7 @@ export function registerReportTools(server: McpServer): void {
       inputSchema: z.object({ year: z.number().int().min(2000).max(2100).describe("The calendar year, for example 2026.") }),
       outputSchema: z.object({ reportId: z.string(), year: z.number().int() }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      _meta: { ui: { resourceUri: WIDGETS.report.uri } },
     },
     guard(
       rateLimited(async ({ year }, ctx: ServerContext) => {
@@ -60,7 +64,8 @@ export function registerReportTools(server: McpServer): void {
   );
 
   // The same job behind the standard MCP face: the answer is a task handle, followed with tasks/get.
-  server.registerTool(
+  registerAppTool(
+    server,
     "generate_sales_report",
     {
       title: "Generate a year-end sales report (task)",
@@ -73,6 +78,7 @@ export function registerReportTools(server: McpServer): void {
         toYear: z.number().int().min(2000).max(2100).optional().describe("The last calendar year. Leave out for a one-year report."),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      _meta: { ui: { resourceUri: WIDGETS.report.uri } },
     },
     guard(
       rateLimited(async ({ fromYear, toYear = fromYear }, ctx: ServerContext) => {
@@ -92,7 +98,8 @@ export function registerReportTools(server: McpServer): void {
     ),
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_report_status",
     {
       title: "Check a sales report",
@@ -103,6 +110,7 @@ export function registerReportTools(server: McpServer): void {
       inputSchema: z.object({ reportId }),
       outputSchema: statusSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
+      _meta: { ui: { resourceUri: WIDGETS.report.uri } },
     },
     guard(async ({ reportId }, ctx) => {
       const { userId, role } = tenantOf(ctx);

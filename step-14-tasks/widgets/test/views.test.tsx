@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { isForm, isOrders, isSummary, textOf, type Order } from "../src/data";
+import { isForm, isOrders, isReport, isReportHandle, isSummary, textOf, type Order, type ReportData } from "../src/data";
 import { checkOrder, estimate } from "../src/order";
 import { OrderForm } from "../src/OrderForm";
 import { OrdersTable } from "../src/OrdersTable";
 import { SalesChart } from "../src/SalesChart";
+import { progressOf, TaskStatus } from "../src/TaskStatus";
 
 // The screens on their own, with sample data: no chat app, server or database needed.
 
@@ -75,5 +76,29 @@ describe("reading results", () => {
 			expect(check({})).toBe(false);
 		}
 		expect(textOf({ content: [{ type: "text", text: "403 Forbidden" }] })).toBe("403 Forbidden");
+	});
+});
+
+describe("report status", () => {
+	const base: ReportData = { reportId: "r", year: 2025, toYear: 2026, status: "building", currentStep: "adding up month 13 of 24", finished: false, reason: null, summary: null };
+	const draw = (report: ReportData) => renderToStaticMarkup(<TaskStatus report={report} problem={null} onCheck={() => {}} />).replaceAll("<!-- -->", "");
+	it("shows how far the work has got", () => {
+		expect(progressOf("queued")).toBeNull();
+		const html = draw(base);
+		expect(html).toContain("2025 to 2026");
+		expect(html).toContain("Month 13 of 24");
+		expect(html).toContain("Check now");
+	});
+	it("shows the finished report, with names drawn as text", () => {
+		const html = draw({ ...base, status: "published", finished: true, summary: { orders: 2, revenue: 100, bestMonth: "2026-01", topProducts: [{ name: "<img src=x>", revenue: 100 }], topCustomers: [] } });
+		expect(html).toContain("Report ready");
+		expect(html).toContain("&lt;img");
+		expect(html).not.toContain("Check now");
+	});
+	it("reads a report ID or a task handle", () => {
+		expect(isReportHandle({ taskId: "t" })).toBe(true);
+		expect(isReportHandle({ reportId: "r" })).toBe(true);
+		expect(isReport({ reportId: "r" })).toBe(false);
+		expect(isReportHandle({})).toBe(false);
 	});
 });

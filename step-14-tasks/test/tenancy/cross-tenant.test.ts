@@ -109,12 +109,12 @@ describe("guessing", () => {
     expect(mine).not.toContain(c.secret);
   });
 
-  // The resources are the three screens and the two skills. The list and the screens are the same for
+  // The resources are the four screens and the two skills. The list and the screens are the same for
   // every company; company-playbook's content differs (test/skills.test.ts checks that side).
   it("serves the same screens to every company, and nothing else to guess a URI or name on", async () => {
     const list = async (who: Company, method: string) => (await reply(await mcpPost(await tokenFor(who), method))).result;
     const mine = (await list(a, "resources/list")).resources;
-    expect(mine.map((r: { uri: string }) => r.uri)).toEqual(["ui://widgets/orders-table.html", "ui://widgets/sales-chart.html", "ui://widgets/order-form.html", "skill://monthly-sales-review/SKILL.md", "skill://company-playbook/SKILL.md"]);
+    expect(mine.map((r: { uri: string }) => r.uri)).toEqual(["ui://widgets/orders-table.html", "ui://widgets/sales-chart.html", "ui://widgets/order-form.html", "ui://widgets/task-status.html", "skill://monthly-sales-review/SKILL.md", "skill://company-playbook/SKILL.md"]);
     expect((await list(b, "resources/list")).resources).toEqual(mine);
     for (const { uri } of mine) {
       const body = await reply(await mcpPost(await tokenFor(a), "resources/read", { uri }));

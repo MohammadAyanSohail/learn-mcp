@@ -4,6 +4,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import chartHtml from "../widgets/dist/chart.html?raw";
 import formHtml from "../widgets/dist/form.html?raw";
 import ordersHtml from "../widgets/dist/orders.html?raw";
+import reportHtml from "../widgets/dist/report.html?raw";
 
 // The screens. A tool points at one of these addresses; the host fetches it and draws it in a
 // sandbox. The HTML holds no company data (that arrives with each tool result), so it is the same
@@ -12,6 +13,7 @@ export const WIDGETS = {
   orders: { uri: "ui://widgets/orders-table.html", name: "Orders table", html: ordersHtml },
   chart: { uri: "ui://widgets/sales-chart.html", name: "Sales chart", html: chartHtml },
   form: { uri: "ui://widgets/order-form.html", name: "Order form", html: formHtml },
+  report: { uri: "ui://widgets/task-status.html", name: "Report status", html: reportHtml },
 };
 
 export function registerWidgets(server: McpServer): void {

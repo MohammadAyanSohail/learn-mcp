@@ -33,8 +33,12 @@ function Widget<T>({ name, accepts, render }: { name: string; accepts: (value: u
 			created.addEventListener("toolinput", (input) => setArgs(input.arguments ?? {}));
 			created.addEventListener("toolresult", (result) => {
 				if (result.isError) setState({ status: "error", message: textOf(result) });
-				else if (accepts(result.structuredContent)) setState({ status: "ready", data: result.structuredContent });
+				else {
+					// A task handle has no structuredContent: its fields sit on the result itself.
+					const value: unknown = result.structuredContent ?? result;
+					if (accepts(value)) setState({ status: "ready", data: value });
 				else setState({ status: "error", message: "This screen could not read the answer. The text reply above has it." });
+				}
 			});
 			created.addEventListener("toolcancelled", () => setState({ status: "error", message: "The request was cancelled." }));
 			created.addEventListener("hostcontextchanged", (context) => applyContext(context, setInsets));

@@ -31,3 +31,5 @@ select option { color: CanvasText; background: Canvas; }
 label { display: flex; flex-direction: column; gap: 4px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 8px; }
 .pager { align-items: center; margin-top: 8px; }
+progress { width: 100%; accent-color: var(--bar); }
+table { margin-bottom: 8px; }

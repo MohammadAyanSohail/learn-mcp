@@ -7,6 +7,9 @@ const SCREENS = {
   list_orders: "ui://widgets/orders-table.html",
   get_sales_summary: "ui://widgets/sales-chart.html",
   open_order_form: "ui://widgets/order-form.html",
+  start_sales_report: "ui://widgets/task-status.html",
+  generate_sales_report: "ui://widgets/task-status.html",
+  get_report_status: "ui://widgets/task-status.html",
 };
 
 let token: string;
@@ -26,7 +29,7 @@ describe("screens over MCP", () => {
   });
 
   it("serves each screen as a self-contained MCP App page that may reach nothing outside", async () => {
-    for (const uri of Object.values(SCREENS)) {
+    for (const uri of new Set(Object.values(SCREENS))) {
       const [page] = (await rpc("resources/read", { uri })).contents;
       expect(page.mimeType).toBe("text/html;profile=mcp-app");
       expect(page.text).toContain('<div id="root">');
