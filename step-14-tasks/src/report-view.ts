@@ -15,7 +15,8 @@ const ranked = z.array(z.object({ name: z.string(), revenue: z.number() }));
 export const statusSchema = z.object({
   reportId: z.string(),
   year: z.number().int(),
-  status: z.enum(["building", "awaiting_approval", "published", "expired", "refused", "failed"]),
+  toYear: z.number().int().describe("The last year covered. The same as year for a one-year report."),
+  status: z.enum(["awaiting_confirmation", "building", "awaiting_approval", "published", "expired", "refused", "failed", "cancelled"]),
   currentStep: z.string(),
   finished: z.boolean(),
   reason: z.string().nullable(),
@@ -50,14 +51,16 @@ export function visibleTo(row: ReportRow, userId: string, role: Role): boolean {
 export function reportView(reportId: string, row: ReportRow, role: Role) {
   const mayRead = row.status === "published" || (row.status === "awaiting_approval" && role === "admin");
   const summary = mayRead && row.totals ? summaryOf(row.totals) : null;
-  const finished = !["building", "awaiting_approval"].includes(row.status);
+  const finished = !["awaiting_confirmation", "building", "awaiting_approval"].includes(row.status);
+  const toYear = row.to_year ?? row.year;
+  const period = toYear === row.year ? `${row.year}` : `${row.year} to ${toYear}`;
   const list = (rows: { name: string; revenue: number }[]) => rows.map((r) => `${r.name} (Rs ${r.revenue})`).join(", ") || "none";
   const text =
-    `Report ${reportId} for ${row.year}: ${row.status}, step: ${row.current_step}.` +
+    `Report ${reportId} for ${period}: ${row.status}, step: ${row.current_step}.` +
     (row.reason ? `\n${row.reason}` : "") +
     (summary
       ? `\n${summary.orders} orders, Rs ${summary.revenue} in total. Best month: ${summary.bestMonth ?? "none"}.` +
         `\nTop products: ${list(summary.topProducts)}\nTop customers: ${list(summary.topCustomers)}`
       : "");
-  return { text, data: { reportId, year: row.year, status: row.status, currentStep: row.current_step, finished, reason: row.reason, summary } };
+  return { text, data: { reportId, year: row.year, toYear, status: row.status, currentStep: row.current_step, finished, reason: row.reason, summary } };
 }

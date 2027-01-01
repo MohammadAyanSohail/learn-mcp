@@ -5,7 +5,7 @@ import { declaresTasksExtension } from "@modelcontextprotocol/server/ext/tasks";
 import { NOT_FOUND, reportView, statusSchema, visibleTo } from "./report-view";
 import { reportTasks } from "./report-tasks";
 import { APPROVAL_EVENT, type Approval, type ReportParams } from "./report-workflow";
-import { closeReport, createReport, findReport } from "./reports";
+import { closeReport, createReport, findReport, MAX_YEARS } from "./reports";
 import { fail, guard, ok } from "./results";
 import { envelopeOf, forTenant, tenantOf } from "./tenant";
 import { rateLimited } from "./user-state-client";
@@ -15,15 +15,21 @@ import { rateLimited } from "./user-state-client";
 
 const reportWorkflow = () => env.SALES_REPORT as unknown as Workflow<ReportParams>;
 
+// Whether this app can show the user a form.
+const declaresElicitation = (ctx: ServerContext) => {
+  const capabilities = (ctx.mcpReq.envelope as Record<string, { elicitation?: unknown } | undefined> | undefined)?.["io.modelcontextprotocol/clientCapabilities"];
+  return capabilities?.elicitation !== undefined;
+};
+
 const reportId = z.uuid().describe("The reportId that start_sales_report returned.");
 
 // The row first: the Workflow only updates it, and whoever asks can be answered at once.
-async function startReport(ctx: ServerContext, year: number): Promise<string> {
+async function startReport(ctx: ServerContext, year: number, toYear = year): Promise<string> {
   const tenant = tenantOf(ctx);
   const id = crypto.randomUUID();
-  await forTenant(ctx, (client, orgId) => createReport(client, orgId, tenant.userId, id, year));
+  await forTenant(ctx, (client, orgId) => createReport(client, orgId, tenant.userId, id, year, toYear));
   try {
-    await reportWorkflow().create({ id, params: { ...envelopeOf(tenant), year } });
+    await reportWorkflow().create({ id, params: { ...envelopeOf(tenant), year, toYear } });
   } catch (error) {
     await forTenant(ctx, (client, orgId) => closeReport(client, orgId, id, "failed", "The report could not be started. Start a new one."));
     throw error;
@@ -59,19 +65,28 @@ export function registerReportTools(server: McpServer): void {
     {
       title: "Generate a year-end sales report (task)",
       description:
-        "Build your company's sales report for one calendar year as a long-running task, for apps that support MCP Tasks. " +
-        "The task finishes once a company admin approves the report with approve_report. " +
+        `Build your company's sales report for one or more calendar years (up to ${MAX_YEARS}) as a long-running task, for apps that support MCP Tasks. ` +
+        "More than one year asks the user to confirm first. The task finishes once a company admin approves the report with approve_report. " +
         "If your app does not support tasks, use start_sales_report instead. Each call starts a new report.",
-      inputSchema: z.object({ year: z.number().int().min(2000).max(2100).describe("The calendar year, for example 2026.") }),
+      inputSchema: z.object({
+        fromYear: z.number().int().min(2000).max(2100).describe("The first calendar year, for example 2026."),
+        toYear: z.number().int().min(2000).max(2100).optional().describe("The last calendar year. Leave out for a one-year report."),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     guard(
-      rateLimited(async ({ year }, ctx: ServerContext) => {
+      rateLimited(async ({ fromYear, toYear = fromYear }, ctx: ServerContext) => {
         // Asked first: an app that can't follow a task must not leave a report running that it never hears of.
         if (!declaresTasksExtension(ctx)) {
           return fail("This app does not support MCP Tasks. Nothing was started. Use start_sales_report, then get_report_status.");
         }
-        const id = await startReport(ctx, year);
+        if (toYear < fromYear || toYear - fromYear >= MAX_YEARS) {
+          return fail(`toYear must be from fromYear up to ${MAX_YEARS - 1} years later. Nothing was started.`);
+        }
+        if (toYear > fromYear && !declaresElicitation(ctx)) {
+          return fail("This app can't ask you to confirm a report of more than one year. Nothing was started. Ask for one year at a time.");
+        }
+        const id = await startReport(ctx, fromYear, toYear);
         return reportTasks.create(ctx, { context: { reportId: id } });
       }),
     ),
@@ -118,6 +133,7 @@ export function registerReportTools(server: McpServer): void {
         // Looked up inside this company only, so another company's ID is simply not found.
         const found = await forTenant(ctx, (client, orgId) => findReport(client, orgId, reportId));
         if (!found) return fail(NOT_FOUND);
+        if (found.status === "awaiting_confirmation") return fail("The person who asked for this report has not confirmed it yet. Nothing was changed.");
         if (found.status === "building") return fail("This report is still being built. Check get_report_status, and approve once it is awaiting_approval.");
         if (found.status !== "awaiting_approval") return fail(`This report is already ${found.status}. Nothing was changed.`);
         const instance = await reportWorkflow().get(reportId);

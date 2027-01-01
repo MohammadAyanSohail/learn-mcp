@@ -4,7 +4,17 @@ import { summarize } from "./sales";
 // Year-end reports: the SQL and the adding up. Every function that takes a client must run inside
 // inTenant or forTenant, so row-level security is in force.
 
-export type ReportStatus = "building" | "awaiting_approval" | "published" | "expired" | "refused" | "failed";
+export type ReportStatus =
+  | "awaiting_confirmation"
+  | "building"
+  | "awaiting_approval"
+  | "published"
+  | "expired"
+  | "refused"
+  | "failed"
+  | "cancelled";
+
+export const MAX_YEARS = 5; // the most one report may cover
 
 export type Ranked = { name: string; revenue: number };
 
@@ -63,26 +73,50 @@ export function addUp(months: MonthTotals[]): ReportTotals {
   };
 }
 
-export async function createReport(client: Client, orgId: string, userId: string, reportId: string, year: number): Promise<void> {
-  await client.query("INSERT INTO sales_reports (org_id, report_id, user_id, year) VALUES ($1, $2, $3, $4)", [orgId, reportId, userId, year]);
+export async function createReport(client: Client, orgId: string, userId: string, reportId: string, year: number, toYear = year): Promise<void> {
+  await client.query("INSERT INTO sales_reports (org_id, report_id, user_id, year, to_year) VALUES ($1, $2, $3, $4, $5)", [
+    orgId,
+    reportId,
+    userId,
+    year,
+    toYear === year ? null : toYear,
+  ]);
 }
 
 export async function findReport(client: Client, orgId: string, reportId: string) {
   const { rows } = await client.query<{
     user_id: string;
     year: number;
+    to_year: number | null;
     status: ReportStatus;
     current_step: string;
     totals: ReportTotals | null;
     reason: string | null;
     created_at: Date;
     decided_at: Date | null;
-  }>("SELECT user_id, year, status, current_step, totals, reason, created_at, decided_at FROM sales_reports WHERE org_id = $1 AND report_id = $2", [orgId, reportId]);
+  }>("SELECT user_id, year, to_year, status, current_step, totals, reason, created_at, decided_at FROM sales_reports WHERE org_id = $1 AND report_id = $2", [orgId, reportId]);
   return rows[0] ?? null;
 }
 
 export async function markStep(client: Client, orgId: string, reportId: string, step: string): Promise<void> {
-  await client.query("UPDATE sales_reports SET current_step = $3 WHERE org_id = $1 AND report_id = $2", [orgId, reportId, step]);
+  await client.query("UPDATE sales_reports SET current_step = $3 WHERE org_id = $1 AND report_id = $2 AND status = 'building'", [orgId, reportId, step]);
+}
+
+// A big report stops here until the person who asked says to go on.
+export async function askToConfirm(client: Client, orgId: string, reportId: string, size: string): Promise<void> {
+  await client.query(
+    `UPDATE sales_reports SET status = 'awaiting_confirmation', current_step = $3
+      WHERE org_id = $1 AND report_id = $2 AND status = 'building'`,
+    [orgId, reportId, size],
+  );
+}
+
+export async function goOn(client: Client, orgId: string, reportId: string): Promise<void> {
+  await client.query(
+    `UPDATE sales_reports SET status = 'building', current_step = 'confirmed'
+      WHERE org_id = $1 AND report_id = $2 AND status = 'awaiting_confirmation'`,
+    [orgId, reportId],
+  );
 }
 
 // Each change below names the status it starts from. Run twice, the second run matches no row.
@@ -98,13 +132,13 @@ export async function closeReport(
   client: Client,
   orgId: string,
   reportId: string,
-  status: "published" | "expired" | "refused" | "failed",
+  status: "published" | "expired" | "refused" | "failed" | "cancelled",
   reason: string | null,
   approvedBy: string | null = null,
 ): Promise<void> {
   await client.query(
     `UPDATE sales_reports SET status = $3, reason = $4, approved_by = $5, decided_at = now(), current_step = 'done'
-      WHERE org_id = $1 AND report_id = $2 AND status IN ('building', 'awaiting_approval')`,
+      WHERE org_id = $1 AND report_id = $2 AND status IN ('awaiting_confirmation', 'building', 'awaiting_approval')`,
     [orgId, reportId, status, reason, approvedBy],
   );
 }

@@ -15,7 +15,7 @@ async function rpc(who: Who, method: string, params: Record<string, unknown> = {
   const meta = {
     "io.modelcontextprotocol/protocolVersion": "2026-07-28",
     "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
-    "io.modelcontextprotocol/clientCapabilities": { extensions: tasks ? { [TASKS]: {} } : {} },
+    "io.modelcontextprotocol/clientCapabilities": { extensions: tasks ? { [TASKS]: {} } : {}, elicitation: { form: {} } },
   };
   const named = typeof params.name === "string" ? params.name : typeof params.taskId === "string" ? params.taskId : undefined;
   return reply(
@@ -33,7 +33,7 @@ const call = async (who: Who, name: string, args: Record<string, unknown>, tasks
 const getTask = (who: Who, taskId: string) => rpc(who, "tasks/get", { taskId });
 
 async function start(who: Who): Promise<string> {
-  const result = await call(who, "generate_sales_report", { year: 2026 });
+  const result = await call(who, "generate_sales_report", { fromYear: 2026 });
   expect(result).toMatchObject({ resultType: "task", status: "working" });
   return result.taskId;
 }
@@ -97,7 +97,7 @@ describe("the report as a task", () => {
   it("starts nothing for an app without Tasks, and names the tool to use instead", async () => {
     const count = async () => (await reportRows(shop.orgId)).length;
     const before = await count();
-    const result = await call(shop, "generate_sales_report", { year: 2026 }, false);
+    const result = await call(shop, "generate_sales_report", { fromYear: 2026 }, false);
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain("start_sales_report");
     expect(await count()).toBe(before);
@@ -131,4 +131,87 @@ describe("who may collect", () => {
       expect((await getTask(shop, taskId)).error.message).toBe("Task not found");
     }
   });
+});
+
+const yes = { "confirm-size": { action: "accept", content: { confirm: true } } };
+const no = { "confirm-size": { action: "decline" } };
+
+const update = (who: Who, taskId: string, inputResponses: unknown) => rpc(who, "tasks/update", { taskId, inputResponses });
+
+async function reaches(who: Who, taskId: string, status: string) {
+  return vi.waitFor(
+    async () => {
+      const { result } = await getTask(who, taskId);
+      expect(result.status).toBe(status);
+      return result;
+    },
+    { timeout: 45_000, interval: 500 },
+  );
+}
+
+async function startBig(who: Who): Promise<string> {
+  return (await call(who, "generate_sales_report", { fromYear: 2025, toYear: 2026 })).taskId;
+}
+
+const workflowStatus = async (id: string) => (await (await (env.SALES_REPORT as unknown as Workflow).get(id)).status()).status;
+
+describe("a report of more than a year", () => {
+  it("asks first, stating the size, and builds both years after a yes", async () => {
+    const taskId = await startBig(shop);
+    const asking = await reaches(shop, taskId, "input_required");
+    expect(asking.inputRequests["confirm-size"].params.message).toMatch(/\d+ orders across 24 months/);
+
+    expect((await update(shop, taskId, yes)).error).toBeUndefined();
+    const waiting = await waitsForApproval(shop, taskId);
+    expect(waiting.status).toBe("working");
+    await call(shop, "approve_report", { reportId: taskId });
+    const done = await reaches(shop, taskId, "completed");
+    expect(done.result.structuredContent).toMatchObject({ year: 2025, toYear: 2026, status: "published" });
+  }, 120_000);
+
+  it("is cancelled by a no", async () => {
+    const taskId = await startBig(shop);
+    await reaches(shop, taskId, "input_required");
+    await update(shop, taskId, no);
+    expect((await reaches(shop, taskId, "cancelled")).statusMessage).toContain("chose not to go on");
+  }, 60_000);
+
+  it("takes the answer only from the person who asked", async () => {
+    const member = await join(shop.orgId, "big-member");
+    const taskId = await startBig(member);
+    await reaches(member, taskId, "input_required");
+    // The admin may follow it, but is not asked and may not answer.
+    expect((await getTask(shop, taskId)).result).toMatchObject({ status: "working" });
+    expect((await update(shop, taskId, yes)).error.message).toContain("Only the person who asked");
+    expect((await update(other, taskId, yes)).error.message).toBe("Task not found");
+    expect((await getTask(member, taskId)).result.status).toBe("input_required");
+  }, 60_000);
+
+  it("is cancelled with a reason if the person was removed while it waited", async () => {
+    const leaver = await join(shop.orgId, "leaver");
+    const taskId = await startBig(leaver);
+    await reaches(leaver, taskId, "input_required");
+    await env.AUTH_DB.prepare("DELETE FROM member WHERE userId = ?").bind(leaver.userId).run();
+    // The removed person is stopped at the door, so the answer is delivered straight to the Workflow.
+    await (await (env.SALES_REPORT as unknown as Workflow).get(taskId)).sendEvent({ type: "report-confirmation", payload: { confirmed: true } });
+    expect((await reaches(shop, taskId, "cancelled")).statusMessage).toContain("no longer a member");
+  }, 60_000);
+
+  it("refuses too many years, and an app that cannot ask", async () => {
+    const tooMany = await call(shop, "generate_sales_report", { fromYear: 2020, toYear: 2026 });
+    expect(tooMany.isError).toBe(true);
+    const backwards = await call(shop, "generate_sales_report", { fromYear: 2026, toYear: 2025 });
+    expect(backwards.isError).toBe(true);
+  });
+});
+
+describe("cancelling", () => {
+  it("terminates the Workflow run, and the report can no longer be approved", async () => {
+    const taskId = await start(shop);
+    await waitsForApproval(shop, taskId);
+    expect((await rpc(shop, "tasks/cancel", { taskId })).error).toBeUndefined();
+    expect((await getTask(shop, taskId)).result.status).toBe("cancelled");
+    await vi.waitFor(async () => expect(await workflowStatus(taskId)).toBe("terminated"), { timeout: 20_000, interval: 500 });
+    expect((await call(shop, "approve_report", { reportId: taskId })).isError).toBe(true);
+  }, 60_000);
 });

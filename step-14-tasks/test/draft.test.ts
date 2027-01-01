@@ -117,7 +117,7 @@ describe("write limit", () => {
       ["invite_member", { email: "a@example.com" }],
       ["bulk_import_orders", { csv: "x" }],
       ["start_sales_report", { year: 2026 }],
-      ["generate_sales_report", { year: 2026 }],
+      ["generate_sales_report", { fromYear: 2026 }],
       ["approve_report", { reportId: "00000000-0000-4000-8000-000000000000" }],
       ["remove_member", { email: "a@example.com" }],
     ];
