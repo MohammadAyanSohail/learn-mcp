@@ -1,8 +1,11 @@
 import { env } from "cloudflare:workers";
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { declaresTasksExtension } from "@modelcontextprotocol/server/ext/tasks";
+import { NOT_FOUND, reportView, statusSchema, visibleTo } from "./report-view";
+import { reportTasks } from "./report-tasks";
 import { APPROVAL_EVENT, type Approval, type ReportParams } from "./report-workflow";
-import { closeReport, createReport, findReport, type ReportTotals } from "./reports";
+import { closeReport, createReport, findReport } from "./reports";
 import { fail, guard, ok } from "./results";
 import { envelopeOf, forTenant, tenantOf } from "./tenant";
 import { rateLimited } from "./user-state-client";
@@ -12,41 +15,20 @@ import { rateLimited } from "./user-state-client";
 
 const reportWorkflow = () => env.SALES_REPORT as unknown as Workflow<ReportParams>;
 
-// One answer for "another company's", "not yours" and "doesn't exist", so IDs can't be probed.
-const NOT_FOUND = "You have no report with that ID. Use the reportId that start_sales_report returned.";
-
 const reportId = z.uuid().describe("The reportId that start_sales_report returned.");
 
-const ranked = z.array(z.object({ name: z.string(), revenue: z.number() }));
-
-const statusSchema = z.object({
-  reportId: z.string(),
-  year: z.number().int(),
-  status: z.enum(["building", "awaiting_approval", "published", "expired", "refused", "failed"]),
-  currentStep: z.string(),
-  finished: z.boolean(),
-  reason: z.string().nullable(),
-  summary: z
-    .object({
-      orders: z.number().int(),
-      revenue: z.number(),
-      bestMonth: z.string().nullable(),
-      topProducts: ranked,
-      topCustomers: ranked,
-    })
-    .nullable()
-    .describe("Null until the report is published. A company admin also sees it while it waits for approval."),
-});
-
-function summaryOf(totals: ReportTotals) {
-  const best = [...totals.months].sort((a, b) => b.revenue - a.revenue)[0];
-  return {
-    orders: totals.orders,
-    revenue: totals.revenue,
-    bestMonth: best && best.revenue > 0 ? best.month : null,
-    topProducts: totals.products.slice(0, 3),
-    topCustomers: totals.customers.slice(0, 3),
-  };
+// The row first: the Workflow only updates it, and whoever asks can be answered at once.
+async function startReport(ctx: ServerContext, year: number): Promise<string> {
+  const tenant = tenantOf(ctx);
+  const id = crypto.randomUUID();
+  await forTenant(ctx, (client, orgId) => createReport(client, orgId, tenant.userId, id, year));
+  try {
+    await reportWorkflow().create({ id, params: { ...envelopeOf(tenant), year } });
+  } catch (error) {
+    await forTenant(ctx, (client, orgId) => closeReport(client, orgId, id, "failed", "The report could not be started. Start a new one."));
+    throw error;
+  }
+  return id;
 }
 
 export function registerReportTools(server: McpServer): void {
@@ -65,17 +47,32 @@ export function registerReportTools(server: McpServer): void {
     },
     guard(
       rateLimited(async ({ year }, ctx: ServerContext) => {
-        const tenant = tenantOf(ctx);
-        const id = crypto.randomUUID();
-        // The row first: the Workflow only updates it, and the status tool can answer at once.
-        await forTenant(ctx, (client, orgId) => createReport(client, orgId, tenant.userId, id, year));
-        try {
-          await reportWorkflow().create({ id, params: { ...envelopeOf(tenant), year } });
-        } catch (error) {
-          await forTenant(ctx, (client, orgId) => closeReport(client, orgId, id, "failed", "The report could not be started. Start a new one."));
-          throw error;
-        }
+        const id = await startReport(ctx, year);
         return ok(`Report ${id} for ${year} has started. Check it with get_report_status.`, { reportId: id, year });
+      }),
+    ),
+  );
+
+  // The same job behind the standard MCP face: the answer is a task handle, followed with tasks/get.
+  server.registerTool(
+    "generate_sales_report",
+    {
+      title: "Generate a year-end sales report (task)",
+      description:
+        "Build your company's sales report for one calendar year as a long-running task, for apps that support MCP Tasks. " +
+        "The task finishes once a company admin approves the report with approve_report. " +
+        "If your app does not support tasks, use start_sales_report instead. Each call starts a new report.",
+      inputSchema: z.object({ year: z.number().int().min(2000).max(2100).describe("The calendar year, for example 2026.") }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    guard(
+      rateLimited(async ({ year }, ctx: ServerContext) => {
+        // Asked first: an app that can't follow a task must not leave a report running that it never hears of.
+        if (!declaresTasksExtension(ctx)) {
+          return fail("This app does not support MCP Tasks. Nothing was started. Use start_sales_report, then get_report_status.");
+        }
+        const id = await startReport(ctx, year);
+        return reportTasks.create(ctx, { context: { reportId: id } });
       }),
     ),
   );
@@ -95,19 +92,9 @@ export function registerReportTools(server: McpServer): void {
     guard(async ({ reportId }, ctx) => {
       const { userId, role } = tenantOf(ctx);
       const found = await forTenant(ctx, (client, orgId) => findReport(client, orgId, reportId));
-      if (!found || (found.user_id !== userId && role !== "admin")) return fail(NOT_FOUND);
-      const mayRead = found.status === "published" || (found.status === "awaiting_approval" && role === "admin");
-      const summary = mayRead && found.totals ? summaryOf(found.totals) : null;
-      const finished = !["building", "awaiting_approval"].includes(found.status);
-      const list = (rows: { name: string; revenue: number }[]) => rows.map((r) => `${r.name} (Rs ${r.revenue})`).join(", ") || "none";
-      const text =
-        `Report ${reportId} for ${found.year}: ${found.status}, step: ${found.current_step}.` +
-        (found.reason ? `\n${found.reason}` : "") +
-        (summary
-          ? `\n${summary.orders} orders, Rs ${summary.revenue} in total. Best month: ${summary.bestMonth ?? "none"}.` +
-            `\nTop products: ${list(summary.topProducts)}\nTop customers: ${list(summary.topCustomers)}`
-          : "");
-      return ok(text, { reportId, year: found.year, status: found.status, currentStep: found.current_step, finished, reason: found.reason, summary });
+      if (!found || !visibleTo(found, userId, role)) return fail(NOT_FOUND);
+      const view = reportView(reportId, found, role);
+      return ok(view.text, view.data);
     }),
   );
 

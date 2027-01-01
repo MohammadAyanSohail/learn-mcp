@@ -117,6 +117,7 @@ describe("write limit", () => {
       ["invite_member", { email: "a@example.com" }],
       ["bulk_import_orders", { csv: "x" }],
       ["start_sales_report", { year: 2026 }],
+      ["generate_sales_report", { year: 2026 }],
       ["approve_report", { reportId: "00000000-0000-4000-8000-000000000000" }],
       ["remove_member", { email: "a@example.com" }],
     ];
@@ -132,7 +133,7 @@ describe("write limit", () => {
     const { tools } = (await reply(await mcpPost(token, "tools/list"))).result;
     const writeTools = tools.filter((t: { annotations?: { readOnlyHint?: boolean } }) => !t.annotations?.readOnlyHint).map((t: { name: string }) => t.name);
     expect(writeTools.sort()).toEqual(
-      ["add_policy_document", "add_to_draft", "approve_report", "bulk_import_orders", "clear_draft", "create_order", "invite_member", "remove_member", "start_sales_report", "submit_draft", "update_company_playbook", "update_company_settings"],
+      ["add_policy_document", "add_to_draft", "approve_report", "bulk_import_orders", "clear_draft", "create_order", "generate_sales_report", "invite_member", "remove_member", "start_sales_report", "submit_draft", "update_company_playbook", "update_company_settings"],
     );
   });
 });

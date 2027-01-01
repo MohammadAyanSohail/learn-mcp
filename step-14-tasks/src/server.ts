@@ -11,6 +11,7 @@ import { registerImportTools } from "./import-tools";
 import { registerReportTools } from "./report-tools";
 import { fail, guard, ok } from "./results";
 import { skills } from "./skills";
+import { reportTasks } from "./report-tasks";
 import { forTenant, tenantOf } from "./tenant";
 import { rateLimited } from "./user-state-client";
 import {
@@ -54,7 +55,7 @@ const nameFilter = z.string().trim().min(1).max(100).optional();
 // A factory: every call builds a brand-new server, so nothing from one
 // request can leak into another.
 export function createServer(): McpServer {
-  const server = new McpServer({ name: "learn-mcp-step-14", version: "1.0.0" }, { extensions: [skills] });
+  const server = new McpServer({ name: "learn-mcp-step-14", version: "1.0.0" }, { extensions: [skills, reportTasks] });
 
   server.registerTool(
     "whoami",

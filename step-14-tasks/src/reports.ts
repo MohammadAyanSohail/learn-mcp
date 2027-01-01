@@ -75,7 +75,9 @@ export async function findReport(client: Client, orgId: string, reportId: string
     current_step: string;
     totals: ReportTotals | null;
     reason: string | null;
-  }>("SELECT user_id, year, status, current_step, totals, reason FROM sales_reports WHERE org_id = $1 AND report_id = $2", [orgId, reportId]);
+    created_at: Date;
+    decided_at: Date | null;
+  }>("SELECT user_id, year, status, current_step, totals, reason, created_at, decided_at FROM sales_reports WHERE org_id = $1 AND report_id = $2", [orgId, reportId]);
   return rows[0] ?? null;
 }
 
